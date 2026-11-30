@@ -129,7 +129,9 @@ Capsule::Capsule() : Shape()
 Capsule::Capsule(double r, double l) : Shape()
 {
   if (r < 0 || l < 0)
+  {
     throw std::runtime_error("Capsule dimensions must be non-negative.");
+  }
   type = CAPSULE;
   length = l;
   radius = r;
@@ -346,7 +348,9 @@ void Capsule::scaleAndPadd(double scaleRadius, double scaleLength, double paddRa
   const auto tmpRadius = radius * scaleRadius + paddRadius;
   const auto tmpLength = length * scaleLength + 2.0 * paddLength;
   if (tmpRadius < 0 || tmpLength < 0)
+  {
     throw std::runtime_error("Capsule dimensions must be non-negative.");
+  }
   radius = tmpRadius;
   length = tmpLength;
 }

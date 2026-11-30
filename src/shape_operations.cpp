@@ -244,7 +244,7 @@ Eigen::Vector3d computeShapeExtents(const Shape* shape)
   else if (shape->type == CAPSULE)
   {
     const Capsule* s = static_cast<const Capsule*>(shape);
-    double d = s->radius * 2.0;
+    const double d = s->radius * 2.0;
     return Eigen::Vector3d(d, d, s->length + d);
   }
   else if (shape->type == CONE)
