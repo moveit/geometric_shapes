@@ -57,7 +57,8 @@ enum ShapeType
   BOX,
   PLANE,
   MESH,
-  OCTREE
+  OCTREE,
+  CAPSULE
 };
 
 /* convert above enum to printable */
@@ -159,6 +160,57 @@ public:
   double length;
 
   /** \brief The radius of the cylinder */
+  double radius;
+};
+
+/** \brief Definition of a capsule
+ * Cylinder with half-sphere caps at each end. Length is the distance between
+ * the centers of the two hemispheres (along z). Origin is at center of mass. */
+class Capsule : public Shape
+{
+public:
+  using Shape::padd;
+  using Shape::scale;
+
+  Capsule();
+
+  /** \brief The radius and the length of the capsule */
+  Capsule(double r, double l);
+
+  /** \brief The type of the shape, as a string */
+  static const std::string STRING_NAME;
+
+  /**
+   * \brief Scale this shape by a non-uniform factor.
+   * \param scaleRadius Radius scaling factor.
+   * \param scaleLength Capsule length scaling factor.
+   */
+  void scale(double scaleRadius, double scaleLength);
+
+  /**
+   * \brief Add non-uniform padding to this shape.
+   * \param paddRadius Radius padding (in meters).
+   * \param paddLength Capsule length padding (in meters).
+   */
+  void padd(double paddRadius, double paddLength);
+
+  /**
+   * \brief Scale this shape by a non-uniform factor and then add non-uniform padding.
+   * \param scaleRadius Radius scaling factor.
+   * \param scaleLength Capsule length scaling factor.
+   * \param paddRadius Radius padding (in meters).
+   * \param paddLength Capsule length padding (in meters).
+   */
+  void scaleAndPadd(double scaleRadius, double scaleLength, double paddRadius, double paddLength);
+
+  void scaleAndPadd(double scale, double padd) override;
+  Capsule* clone() const override;
+  void print(std::ostream& out = std::cout) const override;
+
+  /** \brief The length of the capsule (distance between hemisphere centers) */
+  double length;
+
+  /** \brief The radius of the capsule */
   double radius;
 };
 

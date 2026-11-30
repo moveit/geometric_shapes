@@ -241,6 +241,12 @@ Eigen::Vector3d computeShapeExtents(const Shape* shape)
     double d = static_cast<const Cylinder*>(shape)->radius * 2.0;
     return Eigen::Vector3d(d, d, static_cast<const Cylinder*>(shape)->length);
   }
+  else if (shape->type == CAPSULE)
+  {
+    const Capsule* s = static_cast<const Capsule*>(shape);
+    double d = s->radius * 2.0;
+    return Eigen::Vector3d(d, d, s->length + d);
+  }
   else if (shape->type == CONE)
   {
     double d = static_cast<const Cone*>(shape)->radius * 2.0;
@@ -298,6 +304,13 @@ void computeShapeBoundingSphere(const Shape* shape, Eigen::Vector3d& center, dou
     double cyl_radius = static_cast<const Cylinder*>(shape)->radius;
     double half_len = static_cast<const Cylinder*>(shape)->length * 0.5;
     radius = std::sqrt(cyl_radius * cyl_radius + half_len * half_len);
+  }
+  else if (shape->type == CAPSULE)
+  {
+    // Capsule is a cylinder of length L capped by hemispheres of radius R; the
+    // bounding sphere is centered at the origin with radius L/2 + R.
+    const Capsule* s = static_cast<const Capsule*>(shape);
+    radius = s->length * 0.5 + s->radius;
   }
   else if (shape->type == CONE)
   {
@@ -441,6 +454,11 @@ void saveAsText(const Shape* shape, std::ostream& out)
     out << static_cast<const Cylinder*>(shape)->radius << " " << static_cast<const Cylinder*>(shape)->length
         << std::endl;
   }
+  else if (shape->type == CAPSULE)
+  {
+    out << Capsule::STRING_NAME << std::endl;
+    out << static_cast<const Capsule*>(shape)->radius << " " << static_cast<const Capsule*>(shape)->length << std::endl;
+  }
   else if (shape->type == CONE)
   {
     out << Cone::STRING_NAME << std::endl;
@@ -503,6 +521,12 @@ Shape* constructShapeFromText(std::istream& in)
         in >> r >> l;
         result = new Cylinder(r, l);
       }
+      else if (type == Capsule::STRING_NAME)
+      {
+        double r, l;
+        in >> r >> l;
+        result = new Capsule(r, l);
+      }
       else if (type == Cone::STRING_NAME)
       {
         double r, l;
@@ -551,6 +575,8 @@ const std::string& shapeStringName(const Shape* shape)
         return Sphere::STRING_NAME;
       case CYLINDER:
         return Cylinder::STRING_NAME;
+      case CAPSULE:
+        return Capsule::STRING_NAME;
       case CONE:
         return Cone::STRING_NAME;
       case BOX:
