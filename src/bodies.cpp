@@ -596,13 +596,16 @@ std::vector<double> bodies::Capsule::getScaledDimensions() const
 
 void bodies::Capsule::updateInternalData()
 {
-  // Same scale/padding convention as Cylinder / shapes::Capsule::scaleAndPadd.
+  // Uniform padding increases radius only; cylinder-segment length is scaled
+  // but not padded. Growing the radius already extends the hemispherical caps
+  // (and thus the total tip-to-tip length) by the padding amount.
+  // Matches shapes::Capsule::scaleAndPadd(scale, padd).
   const auto tmpRadiusU = radius_ * scale_ + padding_;
   if (tmpRadiusU < 0)
   {
     throw std::runtime_error("Capsule radius must be non-negative.");
   }
-  const auto tmpLength2 = scale_ * length_ / 2.0 + padding_;
+  const auto tmpLength2 = scale_ * length_ / 2.0;
   if (tmpLength2 < 0)
   {
     throw std::runtime_error("Capsule length must be non-negative.");

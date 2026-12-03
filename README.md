@@ -10,6 +10,7 @@ Supported shapes:
 - cone
 - cylinder
 - mesh
+- capsule
 
 Note: Bodies for meshes compute the convex hull of those meshes in order to provide the point containment / ray intersection routines.
 

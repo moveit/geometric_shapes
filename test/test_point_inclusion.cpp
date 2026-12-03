@@ -471,6 +471,26 @@ TEST(CapsulePointContainment, Basic)
   // clang-format on
 }
 
+TEST(CapsulePointContainment, CapsulePadding)
+{
+  shapes::Capsule shape(1.0, 2.0);
+  bodies::Capsule capsule(&shape);
+
+  // Uniform padding grows radius only; segment length stays 2.0
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(1.01, 0.0, 0.0)));
+  capsule.setPadding(0.02);
+  EXPECT_TRUE(capsule.containsPoint(Eigen::Vector3d(1.01, 0.0, 0.0)));
+
+  // Tip was at z=2; radius padding moves it to z=2.02 without changing segment length
+  EXPECT_TRUE(capsule.containsPoint(Eigen::Vector3d(0.0, 0.0, 2.01)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(0.0, 0.0, 2.03)));
+
+  const auto dims = capsule.getScaledDimensions();
+  ASSERT_EQ(2u, dims.size());
+  EXPECT_DOUBLE_EQ(1.02, dims[0]);
+  EXPECT_DOUBLE_EQ(2.0, dims[1]);
+}
+
 TEST(CapsulePointContainment, Sampled)
 {
   shapes::Capsule shape(1.0, 2.0);

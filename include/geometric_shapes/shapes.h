@@ -203,8 +203,18 @@ public:
    */
   void scaleAndPadd(double scaleRadius, double scaleLength, double paddRadius, double paddLength);
 
+  /**
+   * \brief Scale and add padding uniformly. Padding increases the radius only; the cylinder-segment
+   *  length is scaled but not padded. Growing the radius already extends the hemispherical caps
+   *  (and thus the total tip-to-tip length) by the padding amount. Use the two-argument
+   *  padd()/scaleAndPadd() overloads to pad length as well.
+   * \param scale Scaling factor.
+   * \param padd Padding (in meters).
+   */
   void scaleAndPadd(double scale, double padd) override;
+
   Capsule* clone() const override;
+
   void print(std::ostream& out = std::cout) const override;
 
   /** \brief The length of the capsule (distance between hemisphere centers) */
