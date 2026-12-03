@@ -363,7 +363,7 @@ void Capsule::padd(double paddRadius, double paddLength)
 
 void Capsule::scaleAndPadd(double scale, double padd)
 {
-  scaleAndPadd(scale, scale, padd, padd);
+  scaleAndPadd(scale, scale, padd, 0.0);
 }
 
 void Cone::scaleAndPadd(double scaleRadius, double scaleLength, double paddRadius, double paddLength)
