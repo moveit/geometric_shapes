@@ -524,8 +524,10 @@ Shape* constructShapeFromText(std::istream& in)
       else if (type == Capsule::STRING_NAME)
       {
         double r, l;
-        in >> r >> l;
-        result = new Capsule(r, l);
+        if (in >> r >> l)
+        {
+          result = new Capsule(r, l);
+        }
       }
       else if (type == Cone::STRING_NAME)
       {
