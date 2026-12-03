@@ -443,6 +443,73 @@ TEST(CylinderPointContainment, Sampled)
   }
 }
 
+TEST(CapsulePointContainment, Basic)
+{
+  // Capsule length is distance between hemisphere centers: total height = 2 + 2*1 = 4
+  shapes::Capsule shape(1.0, 2.0);
+  bodies::Capsule capsule(&shape);
+
+  // clang-format off
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 0.00)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(1.00, 1.00, 4.00)));
+
+  // Radial boundary in cylindrical middle
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.99, 0.00, 0.00)));
+  EXPECT_SURF( capsule.containsPoint(Eigen::Vector3d(1.00, 0.00, 0.00)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(1.01, 0.00, 0.00)));
+
+  // Along axis: cylindrical section ends at z=±1; tip of hemisphere at z=±2
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 0.99)));
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 1.00)));
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 1.50)));
+  EXPECT_SURF( capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 2.00)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(0.00, 0.00, 2.01)));
+
+  // Point that would be outside a cylinder of length 2 but inside the end-cap
+  EXPECT_TRUE( capsule.containsPoint(Eigen::Vector3d(0.00, 0.50, 1.50)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(0.00, 1.00, 1.50)));
+  // clang-format on
+}
+
+TEST(CapsulePointContainment, CapsulePadding)
+{
+  shapes::Capsule shape(1.0, 2.0);
+  bodies::Capsule capsule(&shape);
+
+  // Uniform padding grows radius only; segment length stays 2.0
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(1.01, 0.0, 0.0)));
+  capsule.setPadding(0.02);
+  EXPECT_TRUE(capsule.containsPoint(Eigen::Vector3d(1.01, 0.0, 0.0)));
+
+  // Tip was at z=2; radius padding moves it to z=2.02 without changing segment length
+  EXPECT_TRUE(capsule.containsPoint(Eigen::Vector3d(0.0, 0.0, 2.01)));
+  EXPECT_FALSE(capsule.containsPoint(Eigen::Vector3d(0.0, 0.0, 2.03)));
+
+  const auto dims = capsule.getScaledDimensions();
+  ASSERT_EQ(2u, dims.size());
+  EXPECT_DOUBLE_EQ(1.02, dims[0]);
+  EXPECT_DOUBLE_EQ(2.0, dims[1]);
+}
+
+TEST(CapsulePointContainment, Sampled)
+{
+  shapes::Capsule shape(1.0, 2.0);
+  bodies::Capsule capsule(&shape);
+
+  random_numbers::RandomNumberGenerator r(0);
+  Eigen::Vector3d p;
+  for (int i = 0; i < 1000; ++i)
+  {
+    const Eigen::Isometry3d pos = getRandomPose(r);
+    capsule.setPose(pos);
+    capsule.setScale(r.uniformReal(0.1, 100.0));
+    capsule.setPadding(r.uniformReal(-0.001, 10.0));
+
+    EXPECT_TRUE(capsule.samplePointInside(r, 100, p));
+    EXPECT_TRUE(capsule.containsPoint(p));
+  }
+}
+
 TEST(MeshPointContainment, Basic)
 {
   // clang-format off

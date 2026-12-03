@@ -111,6 +111,20 @@ TEST(Bodies, ConstructShapeFromBodyCylinder)
   EXPECT_EQ(2.0, constructedCylinder->length);
 }
 
+TEST(Bodies, ConstructShapeFromBodyCapsule)
+{
+  const shapes::Shape* shape = new shapes::Capsule(1.0, 2.0);
+  const auto body = new Capsule(shape);
+
+  const auto constructedShape = constructShapeFromBody(body);
+  const auto constructedCapsule = std::dynamic_pointer_cast<const shapes::Capsule>(constructedShape);
+
+  EXPECT_EQ(shape->type, constructedShape->type);
+  ASSERT_NE(nullptr, constructedCapsule);
+  EXPECT_EQ(1.0, constructedCapsule->radius);
+  EXPECT_EQ(2.0, constructedCapsule->length);
+}
+
 TEST(Bodies, ConstructShapeFromBodyMesh)
 {
   shapes::Mesh* shape =

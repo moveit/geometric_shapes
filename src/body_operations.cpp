@@ -49,6 +49,9 @@ bodies::Body* bodies::createEmptyBodyFromShapeType(const shapes::ShapeType& shap
     case shapes::CYLINDER:
       body = new bodies::Cylinder();
       break;
+    case shapes::CAPSULE:
+      body = new bodies::Capsule();
+      break;
     case shapes::MESH:
       body = new bodies::ConvexMesh();
       break;
@@ -94,6 +97,12 @@ shapes::ShapeConstPtr bodies::constructShapeFromBody(const bodies::Body* body)
     {
       const auto& dims = static_cast<const bodies::Cylinder*>(body)->getScaledDimensions();
       result.reset(new shapes::Cylinder(dims[0], dims[1]));
+      break;
+    }
+    case shapes::CAPSULE:
+    {
+      const auto& dims = static_cast<const bodies::Capsule*>(body)->getScaledDimensions();
+      result.reset(new shapes::Capsule(dims[0], dims[1]));
       break;
     }
     case shapes::MESH:

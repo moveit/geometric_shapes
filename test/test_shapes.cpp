@@ -123,6 +123,40 @@ TEST(Cylinder, ScaleAndPadd)
   EXPECT_DOUBLE_EQ(cylinder2.length, 78.0);
 }
 
+TEST(Capsule, ScaleAndPadd)
+{
+  const Capsule capsule(1., 2.);
+
+  auto capsule2 = capsule;
+  EXPECT_EQ(capsule2.radius, capsule.radius);
+  EXPECT_EQ(capsule2.length, capsule.length);
+
+  capsule2.scale(2.0);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 2.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 4.0);
+
+  // Uniform padding increases radius only; length is unchanged (caps grow with radius)
+  capsule2.padd(1.0);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 3.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 4.0);
+
+  capsule2.scaleAndPadd(2.0, 1.0);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 7.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 8.0);
+
+  capsule2.scaleAndPadd(1.0, 3.0, 1.0, 3.0);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 8.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 30.0);
+
+  capsule2.scale(2.0, 1.5);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 16.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 45.0);
+
+  capsule2.padd(2.0, 3.0);
+  EXPECT_DOUBLE_EQ(capsule2.radius, 18.0);
+  EXPECT_DOUBLE_EQ(capsule2.length, 51.0);
+}
+
 TEST(Cone, ScaleAndPadd)
 {
   const Cone cone(1., 2.);

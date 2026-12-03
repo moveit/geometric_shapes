@@ -555,6 +555,278 @@ bodies::Cylinder::Cylinder(const bodies::BoundingCylinder& cylinder) : Body()
   setPose(cylinder.pose);
 }
 
+bool bodies::Capsule::containsPoint(const Eigen::Vector3d& p, bool /* verbose */) const
+{
+  const Eigen::Vector3d v = p - center_;
+  const double pH = v.dot(normalH_);
+
+  if (fabs(pH) <= length2_)
+  {
+    // Cylindrical middle section
+    const double pB1 = v.dot(normalB1_);
+    const double remaining = radius2_ - pB1 * pB1;
+    if (remaining < 0.0)
+    {
+      return false;
+    }
+    const double pB2 = v.dot(normalB2_);
+    return pB2 * pB2 <= remaining;
+  }
+
+  // Hemispherical end-cap: sphere centered at the nearer end of the segment
+  const Eigen::Vector3d sphere_center = center_ + (pH > 0.0 ? length2_ : -length2_) * normalH_;
+  return (p - sphere_center).squaredNorm() <= radius2_;
+}
+
+void bodies::Capsule::useDimensions(const shapes::Shape* shape)  // (length, radius)
+{
+  length_ = static_cast<const shapes::Capsule*>(shape)->length;
+  radius_ = static_cast<const shapes::Capsule*>(shape)->radius;
+}
+
+std::vector<double> bodies::Capsule::getDimensions() const
+{
+  return { radius_, length_ };
+}
+
+std::vector<double> bodies::Capsule::getScaledDimensions() const
+{
+  return { radiusU_, 2 * length2_ };
+}
+
+void bodies::Capsule::updateInternalData()
+{
+  // Uniform padding increases radius only; cylinder-segment length is scaled
+  // but not padded. Growing the radius already extends the hemispherical caps
+  // (and thus the total tip-to-tip length) by the padding amount.
+  // Matches shapes::Capsule::scaleAndPadd(scale, padd).
+  const auto tmpRadiusU = radius_ * scale_ + padding_;
+  if (tmpRadiusU < 0)
+  {
+    throw std::runtime_error("Capsule radius must be non-negative.");
+  }
+  const auto tmpLength2 = scale_ * length_ / 2.0;
+  if (tmpLength2 < 0)
+  {
+    throw std::runtime_error("Capsule length must be non-negative.");
+  }
+  radiusU_ = tmpRadiusU;
+  length2_ = tmpLength2;
+  radius2_ = radiusU_ * radiusU_;
+  center_ = pose_.translation();
+  // Bounding sphere radius: half segment + cap radius
+  radiusB_ = length2_ + radiusU_;
+  radiusBSqr_ = radiusB_ * radiusB_;
+
+  ASSERT_ISOMETRY(pose_);
+  const Eigen::Matrix3d basis = pose_.linear();
+  normalB1_ = basis.col(0);
+  normalB2_ = basis.col(1);
+  normalH_ = basis.col(2);
+}
+
+bool bodies::Capsule::samplePointInside(random_numbers::RandomNumberGenerator& rng, unsigned int max_attempts,
+                                        Eigen::Vector3d& result) const
+{
+  // Volume of cylindrical middle vs the two hemispheres (= one full sphere).
+  // Pi cancels in the ratio, so omit it.
+  const double cyl_vol = 2.0 * length2_ * radius2_;
+  const double sph_vol = (4.0 / 3.0) * radiusU_ * radius2_;
+  const double total_vol = cyl_vol + sph_vol;
+  if (total_vol <= 0.0)
+  {
+    return false;
+  }
+
+  for (unsigned int i = 0; i < max_attempts; ++i)
+  {
+    if (rng.uniform01() * total_vol < cyl_vol)
+    {
+      // Sample in the cylindrical middle (same approach as Cylinder)
+      const double a = rng.uniformReal(-boost::math::constants::pi<double>(), boost::math::constants::pi<double>());
+      const double r = rng.uniformReal(-radiusU_, radiusU_);
+      const double x = cos(a) * r;
+      const double y = sin(a) * r;
+      const double z = rng.uniformReal(-length2_, length2_);
+      result = pose_ * Eigen::Vector3d(x, y, z);
+      return true;
+    }
+
+    // Sample in one of the two outer hemispheres via rejection in a box
+    const double tip_sign = rng.uniform01() < 0.5 ? 1.0 : -1.0;
+    const Eigen::Vector3d tip_dir = tip_sign * normalH_;
+    const Eigen::Vector3d sphere_center = center_ + length2_ * tip_dir;
+    for (int j = 0; j < 20; ++j)
+    {
+      const Eigen::Vector3d offset(rng.uniformReal(-radiusU_, radiusU_), rng.uniformReal(-radiusU_, radiusU_),
+                                   rng.uniformReal(-radiusU_, radiusU_));
+      if (offset.squaredNorm() <= radius2_ && offset.dot(tip_dir) >= 0.0)
+      {
+        result = sphere_center + offset;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+std::shared_ptr<bodies::Body> bodies::Capsule::cloneAt(const Eigen::Isometry3d& pose, double padding,
+                                                       double scale) const
+{
+  auto c = std::allocate_shared<Capsule>(Eigen::aligned_allocator<Capsule>());
+  c->length_ = length_;
+  c->radius_ = radius_;
+  c->padding_ = padding;
+  c->scale_ = scale;
+  c->pose_ = pose;
+  c->updateInternalData();
+  return c;
+}
+
+double bodies::Capsule::computeVolume() const
+{
+  // Cylinder of length 2*length2_ plus a full sphere of radius radiusU_
+  return boost::math::constants::pi<double>() * radius2_ * (2.0 * length2_ + (4.0 / 3.0) * radiusU_);
+}
+
+void bodies::Capsule::computeBoundingSphere(BoundingSphere& sphere) const
+{
+  sphere.center = center_;
+  sphere.radius = radiusB_;
+}
+
+void bodies::Capsule::computeBoundingCylinder(BoundingCylinder& cylinder) const
+{
+  cylinder.pose = pose_;
+  cylinder.radius = radiusU_;
+  cylinder.length = 2.0 * length2_ + 2.0 * radiusU_;
+}
+
+void bodies::Capsule::computeBoundingBox(bodies::AABB& bbox) const
+{
+  // Capsule = Minkowski sum of a segment with a sphere: AABB(segment) expanded by radius
+  bbox.setEmpty();
+  const Eigen::Vector3d e = Eigen::Vector3d::Constant(radiusU_);
+  const Eigen::Vector3d pa = center_ + length2_ * normalH_;
+  const Eigen::Vector3d pb = center_ - length2_ * normalH_;
+  bbox.extend(pa - e);
+  bbox.extend(pa + e);
+  bbox.extend(pb - e);
+  bbox.extend(pb + e);
+}
+
+void bodies::Capsule::computeBoundingBox(bodies::OBB& bbox) const
+{
+  bbox.setPoseAndExtents(getPose(), 2 * Eigen::Vector3d(radiusU_, radiusU_, length2_ + radiusU_));
+}
+
+bool bodies::Capsule::intersectsRay(const Eigen::Vector3d& origin, const Eigen::Vector3d& dir,
+                                    EigenSTL::vector_Vector3d* intersections, unsigned int count) const
+{
+  const Eigen::Vector3d dirNorm = normalize(dir);
+
+  if (detail::distanceSQR(center_, origin, dirNorm) > radiusBSqr_)
+  {
+    return false;
+  }
+
+  std::vector<detail::intersc> ipts;
+
+  // Intersect infinite cylinder; keep hits that lie on the cylindrical middle
+  const Eigen::Vector3d VD(normalH_.cross(dirNorm));
+  const Eigen::Vector3d ROD(normalH_.cross(origin - center_));
+  const double a = VD.squaredNorm();
+  const double b = 2.0 * ROD.dot(VD);
+  const double c = ROD.squaredNorm() - radius2_;
+  const double disc = b * b - 4.0 * a * c;
+  if (disc >= 0.0 && fabs(a) > detail::ZERO)
+  {
+    const double d = sqrt(disc);
+    const double e = -a * 2.0;
+    const double t1 = (b + d) / e;
+    const double t2 = (b - d) / e;
+
+    if (t1 > 0.0)
+    {
+      const Eigen::Vector3d p1(origin + dirNorm * t1);
+      if (fabs(normalH_.dot(center_ - p1)) <= length2_ + detail::ZERO)
+      {
+        if (intersections == nullptr)
+        {
+          return true;
+        }
+        ipts.emplace_back(p1, t1);
+      }
+    }
+
+    if (t2 > 0.0)
+    {
+      const Eigen::Vector3d p2(origin + dirNorm * t2);
+      if (fabs(normalH_.dot(center_ - p2)) <= length2_ + detail::ZERO)
+      {
+        if (intersections == nullptr)
+        {
+          return true;
+        }
+        ipts.emplace_back(p2, t2);
+      }
+    }
+  }
+
+  // Intersect the two end-cap spheres; keep hits on the outer hemispheres
+  for (const double tip_sign : { 1.0, -1.0 })
+  {
+    const Eigen::Vector3d sphere_center = center_ + tip_sign * length2_ * normalH_;
+    const Eigen::Vector3d cp = origin - sphere_center;
+    const double dpcpv = cp.dot(dirNorm);
+    const Eigen::Vector3d w = cp - dpcpv * dirNorm;
+    const Eigen::Vector3d Q = sphere_center + w;
+    const double x = radius2_ - w.squaredNorm();
+
+    if (fabs(x) < detail::ZERO)
+    {
+      const Eigen::Vector3d w_origin = Q - origin;
+      const double dpQv = w_origin.dot(dirNorm);
+      if (dpQv > detail::ZERO && (Q - center_).dot(normalH_) * tip_sign >= length2_ - detail::ZERO)
+      {
+        if (intersections == nullptr)
+        {
+          return true;
+        }
+        ipts.emplace_back(Q, dpQv);
+      }
+    }
+    else if (x > 0.0)
+    {
+      const double root = sqrt(x);
+      const Eigen::Vector3d A = Q - dirNorm * root;
+      const Eigen::Vector3d B = Q + dirNorm * root;
+      for (const Eigen::Vector3d& P : { A, B })
+      {
+        const Eigen::Vector3d w_origin = P - origin;
+        const double dp = w_origin.dot(dirNorm);
+        // Outer hemisphere: along the tip direction from the sphere center
+        if (dp > detail::ZERO && (P - sphere_center).dot(normalH_) * tip_sign >= -detail::ZERO)
+        {
+          if (intersections == nullptr)
+          {
+            return true;
+          }
+          ipts.emplace_back(P, dp);
+        }
+      }
+    }
+  }
+
+  if (ipts.empty())
+  {
+    return false;
+  }
+
+  detail::filterIntersections(ipts, intersections, count);
+  return true;
+}
+
 bool bodies::Box::samplePointInside(random_numbers::RandomNumberGenerator& rng, unsigned int /* max_attempts */,
                                     Eigen::Vector3d& result) const
 {

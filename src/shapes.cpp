@@ -38,6 +38,7 @@ namespace shapes
 const std::string Sphere::STRING_NAME = "sphere";
 const std::string Box::STRING_NAME = "box";
 const std::string Cylinder::STRING_NAME = "cylinder";
+const std::string Capsule::STRING_NAME = "capsule";
 const std::string Cone::STRING_NAME = "cone";
 const std::string Mesh::STRING_NAME = "mesh";
 const std::string Plane::STRING_NAME = "plane";
@@ -55,6 +56,9 @@ std::ostream& operator<<(std::ostream& ss, ShapeType type)
       break;
     case CYLINDER:
       ss << Cylinder::STRING_NAME;
+      break;
+    case CAPSULE:
+      ss << Capsule::STRING_NAME;
       break;
     case CONE:
       ss << Cone::STRING_NAME;
@@ -112,6 +116,23 @@ Cylinder::Cylinder(double r, double l) : Shape()
   if (r < 0 || l < 0)
     throw std::runtime_error("Cylinder dimensions must be non-negative.");
   type = CYLINDER;
+  length = l;
+  radius = r;
+}
+
+Capsule::Capsule() : Shape()
+{
+  type = CAPSULE;
+  length = radius = 0.0;
+}
+
+Capsule::Capsule(double r, double l) : Shape()
+{
+  if (r < 0 || l < 0)
+  {
+    throw std::runtime_error("Capsule dimensions must be non-negative.");
+  }
+  type = CAPSULE;
   length = l;
   radius = r;
 }
@@ -216,6 +237,11 @@ Cylinder* Cylinder::clone() const
   return new Cylinder(radius, length);
 }
 
+Capsule* Capsule::clone() const
+{
+  return new Capsule(radius, length);
+}
+
 Cone* Cone::clone() const
 {
   return new Cone(radius, length);
@@ -315,6 +341,33 @@ void Cylinder::padd(double paddRadius, double paddLength)
 void Cylinder::scaleAndPadd(double scale, double padd)
 {
   scaleAndPadd(scale, scale, padd, padd);
+}
+
+void Capsule::scaleAndPadd(double scaleRadius, double scaleLength, double paddRadius, double paddLength)
+{
+  const auto tmpRadius = radius * scaleRadius + paddRadius;
+  const auto tmpLength = length * scaleLength + 2.0 * paddLength;
+  if (tmpRadius < 0 || tmpLength < 0)
+  {
+    throw std::runtime_error("Capsule dimensions must be non-negative.");
+  }
+  radius = tmpRadius;
+  length = tmpLength;
+}
+
+void Capsule::scale(double scaleRadius, double scaleLength)
+{
+  scaleAndPadd(scaleRadius, scaleLength, 0.0, 0.0);
+}
+
+void Capsule::padd(double paddRadius, double paddLength)
+{
+  scaleAndPadd(1.0, 1.0, paddRadius, paddLength);
+}
+
+void Capsule::scaleAndPadd(double scale, double padd)
+{
+  scaleAndPadd(scale, scale, padd, 0.0);
 }
 
 void Cone::scaleAndPadd(double scaleRadius, double scaleLength, double paddRadius, double paddLength)
@@ -433,6 +486,11 @@ void Sphere::print(std::ostream& out) const
 void Cylinder::print(std::ostream& out) const
 {
   out << "Cylinder[radius=" << radius << ", length=" << length << "]" << std::endl;
+}
+
+void Capsule::print(std::ostream& out) const
+{
+  out << "Capsule[radius=" << radius << ", length=" << length << "]" << std::endl;
 }
 
 void Cone::print(std::ostream& out) const
