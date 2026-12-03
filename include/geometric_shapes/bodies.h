@@ -398,6 +398,67 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 };
 
+/** \brief Definition of a capsule
+ * Cylinder of length \e length along z with hemispherical caps of the same radius
+ * at each end. \e length is the distance between the hemisphere centers. */
+class Capsule : public Body
+{
+public:
+  Capsule() : Body()
+  {
+    type_ = shapes::CAPSULE;
+  }
+
+  Capsule(const shapes::Shape* shape) : Body()
+  {
+    type_ = shapes::CAPSULE;
+    setDimensions(shape);
+  }
+
+  ~Capsule() override = default;
+
+  /** \brief Get the radius & length of the capsule */
+  std::vector<double> getDimensions() const override;
+  std::vector<double> getScaledDimensions() const override;
+
+  bool containsPoint(const Eigen::Vector3d& p, bool verbose = false) const override;
+  double computeVolume() const override;
+  bool samplePointInside(random_numbers::RandomNumberGenerator& rng, unsigned int max_attempts,
+                         Eigen::Vector3d& result) const override;
+  void computeBoundingSphere(BoundingSphere& sphere) const override;
+  void computeBoundingCylinder(BoundingCylinder& cylinder) const override;
+  void computeBoundingBox(AABB& bbox) const override;
+  void computeBoundingBox(OBB& bbox) const override;
+  bool intersectsRay(const Eigen::Vector3d& origin, const Eigen::Vector3d& dir,
+                     EigenSTL::vector_Vector3d* intersections = nullptr, unsigned int count = 0) const override;
+
+  BodyPtr cloneAt(const Eigen::Isometry3d& pose, double padding, double scale) const override;
+
+  void updateInternalData() override;
+
+protected:
+  void useDimensions(const shapes::Shape* shape) override;
+
+  // shape-dependent data
+  double length_;
+  double radius_;
+
+  // pose/padding/scaling-dependent values & values computed for convenience and fast upcoming computations
+  Eigen::Vector3d center_;
+  Eigen::Vector3d normalH_;
+  Eigen::Vector3d normalB1_;
+  Eigen::Vector3d normalB2_;
+
+  double length2_;
+  double radiusU_;
+  double radiusB_;
+  double radiusBSqr_;
+  double radius2_;
+
+public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+};
+
 /** \brief Definition of a box */
 class Box : public Body
 {
