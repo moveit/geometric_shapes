@@ -111,8 +111,6 @@ struct ltLocalVertexIndex
 
 Mesh* createMeshFromVertices(const EigenSTL::vector_Vector3d& vertices, const std::vector<unsigned int>& triangles)
 {
-  // Validate that every triangle references an existing vertex. Out-of-range indices would otherwise
-  // cause heap out-of-bounds accesses in Mesh::computeTriangleNormals() / computeVertexNormals().
   for (const unsigned int vertex_index : triangles)
   {
     if (vertex_index >= vertices.size())
