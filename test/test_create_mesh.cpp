@@ -32,6 +32,7 @@
 #include <geometric_shapes/mesh_operations.h>
 #include <gtest/gtest.h>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -101,6 +102,36 @@ TEST(CreateMesh, dae1M)
 TEST(CreateMesh, dae10M)
 {
   assertMesh(loadMesh("triangle_10m.dae"));
+}
+
+TEST(CreateMesh, fromVerticesAcceptsValidIndices)
+{
+  EigenSTL::vector_Vector3d vertices;
+  vertices.emplace_back(0.0, 0.0, 0.0);
+  vertices.emplace_back(1.0, 0.0, 0.0);
+  vertices.emplace_back(0.0, 1.0, 0.0);
+  std::vector<unsigned int> triangles{ 0u, 1u, 2u };
+
+  shapes::Mesh* mesh = shapes::createMeshFromVertices(vertices, triangles);
+  ASSERT_TRUE(mesh != nullptr);
+  EXPECT_EQ(3u, mesh->vertex_count);
+  EXPECT_EQ(1u, mesh->triangle_count);
+  delete mesh;
+}
+
+TEST(CreateMesh, fromVerticesRejectsOutOfRangeIndex)
+{
+  // A triangle that references a non-existent vertex must be rejected rather than
+  // triggering a heap out-of-bounds access while computing mesh normals.
+  EigenSTL::vector_Vector3d vertices;
+  vertices.emplace_back(0.0, 0.0, 0.0);
+  vertices.emplace_back(1.0, 0.0, 0.0);
+  vertices.emplace_back(0.0, 1.0, 0.0);
+  std::vector<unsigned int> triangles{ 0u, 1u, 3u };  // index 3 is out of range (only 0..2 exist)
+
+  shapes::Mesh* mesh = shapes::createMeshFromVertices(vertices, triangles);
+  EXPECT_EQ(nullptr, mesh);
+  delete mesh;  // safe even if nullptr
 }
 
 int main(int argc, char** argv)
