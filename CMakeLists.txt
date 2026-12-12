@@ -52,20 +52,6 @@ find_package(shape_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(fcl REQUIRED)
 
-set(THIS_PACKAGE_EXPORT_DEPENDS
-  eigen3_cmake_module
-  Eigen3
-  Boost
-  console_bridge
-  console_bridge_vendor
-  eigen_stl_containers
-  geometry_msgs
-  random_numbers
-  rclcpp
-  resource_retriever
-  shape_msgs
-  visualization_msgs
-)
 
 # Set VERSION from package.xml
 ament_package_xml()
@@ -124,6 +110,6 @@ install(
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(${THIS_PACKAGE_EXPORT_DEPENDS})
+ament_export_dependencies(resource_retriever)
 
 ament_package()
